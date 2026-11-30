@@ -1,6 +1,6 @@
 # J1850VPW Transceiver with ESP32 Driver
 
-This firmware drives a GM Class 2 (J1850 VPW) instrument cluster's fuel, speed, coolant temperature and PRNDL gauges from one rotary encoder. A 20x4 LCD on an I2C backpack at 0x27 shows each gauge's frame exactly as it went out on the bus. The classic ESP32 build is untouched in `../cluster_trainer`. This project is useful for integration into ATech's 822FJ Instrument Panel Trainer, or for use as a stand-alone testing and calibration rig for 1999-2006 GM instrument cluster repairs (ie. the XC5/X15/X25 to X27 stepper motor replacement or VFD repair)
+This firmware drives a GM Class 2 (J1850 VPW) instrument cluster's fuel, speed, coolant temperature and PRNDL gauges from one rotary encoder. A 20x4 LCD on an I2C backpack at 0x27 shows each gauge's frame exactly as it went out on the bus. This project is useful for integration into ATech's 822FJ Instrument Panel Trainer, or for use as a stand-alone testing and calibration rig for 1999-2006 GM instrument cluster repairs (ie. the XC5/X15/X25 to X27 stepper motor replacement or VFD repair)
 
 **Status:** Bench tests pass.  Test on 822FJ passed.  Waveform still needs adjustment - see details in Bench Checks below.
 
@@ -25,7 +25,7 @@ Installed on the ATech 822FJ trainer, driving fuel level to 3/4, speed to 50mph,
 
 ## How it is built
 
-It uses both cores: one core does the VPW timing, the other does everything else. Your web-injector firmware ends up with the same split, but implicitly (see "Compared with your validated firmware" below).
+It uses both cores: one core does the VPW timing, the other does everything else.
 
 - **Core 1, "vpw" task (priority 5):** scheduler, ramps and the library's bit-banged `send()`. Nothing else runs on this core, and no GPIO interrupt lands here, so only the FreeRTOS tick can interrupt a symbol.
 - **Core 0, "ui" task:** encoder, button, LCD, serial console and received frames. It also owns the one shared GPIO interrupt service, which handles the encoder edges and the library's RX edges.
@@ -35,7 +35,7 @@ It uses both cores: one core does the VPW timing, the other does everything else
 
 ## Board and pins
 
-Default env `s3_supermini` targets an ESP32-S3 Super Mini (ESP32-S3FH4R2). Env `s3_n16r8` targets a DevKitC-1 N16R8. Both use the same pins, all from GPIO 1-13, which both boards bring out. **Check them against your board's silkscreen.** I couldn't confirm a Super Mini pinout from the maker.
+Default env `s3_supermini` targets an ESP32-S3 Super Mini (ESP32-S3FH4R2). Env `s3_n16r8` targets a DevKitC-1 N16R8. Both use the same pins, all from GPIO 1-13, which both boards bring out. **Check them against your board's silkscreen.**
 
 | Signal | GPIO | Note |
 |---|---|---|
@@ -80,7 +80,7 @@ After 10 seconds without a turn or press in Select or Edit, it goes back to Pass
 | Row | Slow click | Fast click | Range | On the wire |
 |---|---|---|---|---|
 | Fuel | 2 raw counts | 8 | 0x00 (E) to 0xE2 (F) | raw byte. Only the five marks are known, so it steps raw |
-| Speed | 1 mph | 5 mph | 0 to 120 mph | piecewise-linear through your bench table, so 25/45/65/85/100/120 come out exact. The 0 mph = 0x0000 point is assumed, not measured |
+| Speed | 1 mph | 5 mph | 0 to 120 mph | piecewise-linear through lookup table, so 25/45/65/85/100/120 come out exact. The 0 mph = 0x0000 point is assumed, not measured |
 | Temp | 2 F | 10 F | 100 to 260 F | raw = degC + 40 (140 F = 0x64) |
 | PRNDL | one gear | one gear | P R N D D3 D2 D1, stops at both ends | 01 02 03 09 08 07 06 |
 
@@ -109,7 +109,7 @@ Fuel and speed glide to a new value over 2 seconds, starting from the value last
 2. ~~**Knob and states.** Press once: a blinking `>` appears. Turn: it moves between rows. Press again: it changes to the solid arrow and turning changes the hex. Press: back to blinking. Wait 10 s: markers disappear. Then type `stat` and look for `GPIO ISR core=0`.~~
 3. ~~**Idle TX level.** With the transceiver connected but the cluster unplugged, the TX pin should sit HIGH. Put the scope on the bus while the board resets: there should be no active pulse during boot.~~
 4. ~~**Symbol timing.** Scope the bus while `hb on`. Short symbols should be 64 us (+/- about 15 is fine for receivers), long symbols 128 us, SOF 200 us, EOF 280 us or more. Do it again while spinning the knob and while `rx on` floods the console: the widths should not change.~~
-5. **Arbitration delay (18 us, from your validated build).** With only the trainer on the bus, `stat` should show `arbLost` staying at 0, as it did on the classic board. If it climbs on the S3 alone, the S3's `digitalRead` path or the 3.3 V RX level is behaving differently from the classic board. Scope TX against RX at a passive edge before you raise it. ** arbLost counts up >10%, >70% when oscilloscope leads are on.  Likely caused by lack of pulldown when transitioning to passive when not connected to vehicle bus.  See 8 below.
+5. **Arbitration delay (18 us).** With only the trainer on the bus, `stat` should show `arbLost` staying at 0. If it climbs on the S3 alone, the S3's `digitalRead` path or the 3.3 V RX level is behaving differently from the classic board. Scope TX against RX at a passive edge before you raise it. ** arbLost counts up >10%, >70% when oscilloscope leads are on.  Likely caused by lack of pulldown when transitioning to passive when not connected to vehicle bus.  See 8 below.
 6. ~~**Round trip.** Run the sniffer (or `rx on` on a second board) and check that each frame matches its LCD row byte for byte, CRC included.~~
 7. ~~**Cluster.** Sweep each gauge through its full range, then compare 25/45/65/85/100/120 mph and 140 F against the bench table.~~
 8. Waveform shows rounding off on transition from active to passive.  This is likely causing arbitration loss to increment when bus is not loaded.  Recommend adding 2.2kΩ pull down on bus at transceiver.  If active voltage drops below 7V, raise to 3.3kΩ. If rounding still occurs, lower to 1kΩ.
