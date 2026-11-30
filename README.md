@@ -1,8 +1,8 @@
-# Cluster trainer, ESP32-S3 port
+# J1850VPW Transceiver and ESP32 Driver
 
-This firmware drives a GM Class 2 (J1850 VPW) instrument cluster's fuel, speed, coolant temperature and PRNDL gauges from one rotary encoder. A 20x4 LCD on an I2C backpack at 0x27 shows each gauge's frame exactly as it went out on the bus. The classic ESP32 build is untouched in `../cluster_trainer`.
+This firmware drives a GM Class 2 (J1850 VPW) instrument cluster's fuel, speed, coolant temperature and PRNDL gauges from one rotary encoder. A 20x4 LCD on an I2C backpack at 0x27 shows each gauge's frame exactly as it went out on the bus. The classic ESP32 build is untouched in `../cluster_trainer`. This project is useful for integration into ATech's 822FJ Instrument Panel Trainer, or for use as a stand-alone testing and calibration rig for 1999-2006 GM instrument cluster repairs (ie. the XC5/X15/X25 to X27 stepper motor replacement or VFD repair)
 
-**Status:** Bench tests pass.  Test on 822FJ passed.  Waveform still needs adjustment - see detail below.
+**Status:** Bench tests pass.  Test on 822FJ passed.  Waveform still needs adjustment - see details in Bench Checks below.
 
 ## Prototype images
 
@@ -134,7 +134,7 @@ One encoder runs everything:
 | Select | `>` blinking (400 ms) on one row | move between rows (wraps) | go to Edit |
 | Edit | solid filled arrow on that row | change that row's value | back to Select |
 
-After 10 seconds without a turn or press in Select or Edit, it goes back to Passive and the markers disappear. **That's my assumption, since you didn't give a timeout.** Change `idleTimeoutMs` in `UI_CFG`. The selected row is remembered for next time.
+After 10 seconds without a turn or press in Select or Edit, it goes back to Passive and the markers disappear. Change `idleTimeoutMs` in `UI_CFG`. The selected row is remembered for next time.
 
 **What one click does in Edit.** Clockwise goes up. A "fast" click means one less than 40 ms after the last, or several in one pass.
 
@@ -180,11 +180,11 @@ Not tested: anything on the board, the bus or the LCD. 18 us is validated on you
 1. ~~**Boot without the bus connected.** The serial log shows `VPW arbitration check delay 18 us`, `CRC self-test PASS`, `LCD at 0x27` and `bus task on core 1, UI on core 0`. The LCD shows four rows of hex. If the LCD isn't found, the log lists the addresses that did answer.~~
 2. ~~**Knob and states.** Press once: a blinking `>` appears. Turn: it moves between rows. Press again: it changes to the solid arrow and turning changes the hex. Press: back to blinking. Wait 10 s: markers disappear. Then type `stat` and look for `GPIO ISR core=0`.~~
 3. ~~**Idle TX level.** With the transceiver connected but the cluster unplugged, the TX pin should sit HIGH. Put the scope on the bus while the board resets: there should be no active pulse during boot.~~
-4. **Symbol timing.** Scope the bus while `hb on`. Short symbols should be 64 us (+/- about 15 is fine for receivers), long symbols 128 us, SOF 200 us, EOF 280 us or more. Do it again while spinning the knob and while `rx on` floods the console: the widths should not change.
-5. **Arbitration delay (18 us, from your validated build).** With only the trainer on the bus, `stat` should show `arbLost` staying at 0, as it did on the classic board. If it climbs on the S3 alone, the S3's `digitalRead` path or the 3.3 V RX level is behaving differently from the classic board. Scope TX against RX at a passive edge before you raise it.
+4. ~~**Symbol timing.** Scope the bus while `hb on`. Short symbols should be 64 us (+/- about 15 is fine for receivers), long symbols 128 us, SOF 200 us, EOF 280 us or more. Do it again while spinning the knob and while `rx on` floods the console: the widths should not change.~~
+5. **Arbitration delay (18 us, from your validated build).** With only the trainer on the bus, `stat` should show `arbLost` staying at 0, as it did on the classic board. If it climbs on the S3 alone, the S3's `digitalRead` path or the 3.3 V RX level is behaving differently from the classic board. Scope TX against RX at a passive edge before you raise it. ** arbLost counts up >10%, >70% when oscilloscope leads are on.  Likely caused by lack of pulldown when transitioning to passive when not connected to vehicle bus.  See 8 below.
 6. ~~**Round trip.** Run the sniffer (or `rx on` on a second board) and check that each frame matches its LCD row byte for byte, CRC included.~~
 7. ~~**Cluster.** Sweep each gauge through its full range, then compare 25/45/65/85/100/120 mph and 140 F against the bench table.~~
-8. Waveform shows rounding off on transition from active to passive.  This is likely causing arbitration loss to increment when only one module is on the bus.  Recommend adding 2.2kΩ pull down on bus at transceiver.  If active voltage drops below 7V, lower to 1kΩ
+8. Waveform shows rounding off on transition from active to passive.  This is likely causing arbitration loss to increment when bus is not loaded.  Recommend adding 2.2kΩ pull down on bus at transceiver.  If active voltage drops below 7V, raise to 3.3kΩ. If rounding still occurs, lower to 1kΩ.
 
 ## Build
 
