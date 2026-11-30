@@ -2,7 +2,17 @@
 
 This firmware drives a GM Class 2 (J1850 VPW) instrument cluster's fuel, speed, coolant temperature and PRNDL gauges from one rotary encoder. A 20x4 LCD on an I2C backpack at 0x27 shows each gauge's frame exactly as it went out on the bus. The classic ESP32 build is untouched in `../cluster_trainer`.
 
-**Status:** Bench tests pass.  Still untested on the actual ATech 822FJ Instrument Panel Trainer.
+**Status:** Bench tests pass.  Test on 822FJ passed.  Waveform still needs adjustment - see detail below.
+
+## Prototype images
+
+Prototype connected to DLC (12v pin 16, GND pin 4, J1850VPW pin 2).  LCD showing four data fields (Fuel level, Vehicle speed, Coolant temperature, PRNDL).  Header (Priority, destination, source), data, CRC:
+
+<img src="images/Transceiver on perfboard.jpg" alt="Transceiver on perfboard" width="500">
+
+Installed on the ATech 822FJ trainer, driving fuel level to 3/4, speed to 50mph, coolant temp to 190 and PRNDL to Drive:
+
+<img src="images/Transceiver controlling IC.jpg" alt="Transceiver controlling gauges" width="500">
 
 ## Block Diagram
 
@@ -172,8 +182,9 @@ Not tested: anything on the board, the bus or the LCD. 18 us is validated on you
 3. ~~**Idle TX level.** With the transceiver connected but the cluster unplugged, the TX pin should sit HIGH. Put the scope on the bus while the board resets: there should be no active pulse during boot.~~
 4. **Symbol timing.** Scope the bus while `hb on`. Short symbols should be 64 us (+/- about 15 is fine for receivers), long symbols 128 us, SOF 200 us, EOF 280 us or more. Do it again while spinning the knob and while `rx on` floods the console: the widths should not change.
 5. **Arbitration delay (18 us, from your validated build).** With only the trainer on the bus, `stat` should show `arbLost` staying at 0, as it did on the classic board. If it climbs on the S3 alone, the S3's `digitalRead` path or the 3.3 V RX level is behaving differently from the classic board. Scope TX against RX at a passive edge before you raise it.
-6. **Round trip.** Run the sniffer (or `rx on` on a second board) and check that each frame matches its LCD row byte for byte, CRC included.
-7. **Cluster.** Sweep each gauge through its full range, then compare 25/45/65/85/100/120 mph and 140 F against the bench table.
+6. ~~**Round trip.** Run the sniffer (or `rx on` on a second board) and check that each frame matches its LCD row byte for byte, CRC included.~~
+7. ~~**Cluster.** Sweep each gauge through its full range, then compare 25/45/65/85/100/120 mph and 140 F against the bench table.~~
+8. Waveform shows rounding off on transition from active to passive.  This is likely causing arbitration loss to increment when only one module is on the bus.  Recommend adding 2.2kΩ pull down on bus at transceiver.  If active voltage drops below 7V, lower to 1kΩ
 
 ## Build
 
