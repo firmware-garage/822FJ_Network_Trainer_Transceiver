@@ -21,12 +21,15 @@ Installed on the ATech 822FJ trainer, driving fuel level to 3/4, speed to 50mph,
 ## Transceiver Schematic 
 
 Current validated schematic:
+
 <img src="images/image_c8e76138.jpg" alt="Updated transceiver schematic" width="500">
 
 Old schematic without 2.2kΩ pulldown resistor:
+
 <img src="images/transceiver schematic.png" alt="Schematic" width="500">
 
 Optimized schematic.  Untested, but should work fine with fewer components:
+
 <img src="images/image_57af0120.jpg" alt="Optimized schematic" width="500">
 
 ## How it is built
