@@ -2,7 +2,7 @@
 
 This firmware drives a GM Class 2 (J1850 VPW) instrument cluster's fuel, speed, coolant temperature and PRNDL gauges from one rotary encoder. A 20x4 LCD on an I2C backpack at 0x27 shows each gauge's frame exactly as it went out on the bus. This project is useful for integration into ATech's 822FJ Instrument Panel Trainer, or for use as a stand-alone testing and calibration rig for 1999-2006 GM instrument cluster repairs (ie. the XC5/X15/X25 to X27 stepper motor replacement or VFD repair)
 
-**Status:** Bench tests pass.  Test on 822FJ passed.  Waveform still needs adjustment - see details in Bench Checks below.
+**Status:** Bench tests pass.  Test on 822FJ passed.  Waveform transition from active to passive is sufficiently square on unloaded and loaded bus.  Further circuit optimization is possible, see Transceiver Schematic and Bench Checks below.
 
 ## Prototype images
 
@@ -20,8 +20,14 @@ Installed on the ATech 822FJ trainer, driving fuel level to 3/4, speed to 50mph,
 
 ## Transceiver Schematic 
 
+Current validated schematic:
+<img src="images/image_c8e76138.jpg" alt="Updated transceiver schematic" width="500">
+
+Old schematic without 2.2kΩ pulldown resistor:
 <img src="images/transceiver schematic.png" alt="Schematic" width="500">
 
+Optimized schematic.  Untested, but should work fine with fewer components:
+<img src="images/image_57af0120.jpg" alt="Optimized schematic" width="500">
 
 ## How it is built
 
@@ -109,10 +115,11 @@ Fuel and speed glide to a new value over 2 seconds, starting from the value last
 2. ~~**Knob and states.** Press once: a blinking `>` appears. Turn: it moves between rows. Press again: it changes to the solid arrow and turning changes the hex. Press: back to blinking. Wait 10 s: markers disappear. Then type `stat` and look for `GPIO ISR core=0`.~~
 3. ~~**Idle TX level.** With the transceiver connected but the cluster unplugged, the TX pin should sit HIGH. Put the scope on the bus while the board resets: there should be no active pulse during boot.~~
 4. ~~**Symbol timing.** Scope the bus while `hb on`. Short symbols should be 64 us (+/- about 15 is fine for receivers), long symbols 128 us, SOF 200 us, EOF 280 us or more. Do it again while spinning the knob and while `rx on` floods the console: the widths should not change.~~
-5. **Arbitration delay (18 us).** With only the trainer on the bus, `stat` should show `arbLost` staying at 0. If it climbs on the S3 alone, the S3's `digitalRead` path or the 3.3 V RX level is behaving differently from the classic board. Scope TX against RX at a passive edge before you raise it. ** arbLost counts up >10%, >70% when oscilloscope leads are on.  Likely caused by lack of pulldown when transitioning to passive when not connected to vehicle bus.  See 8 below.
+5. ~~**Arbitration delay (18 us).** With only the trainer on the bus, `stat` should show `arbLost` staying at 0. If it climbs on the S3 alone, the S3's `digitalRead` path or the 3.3 V RX level is behaving differently from the classic board. Scope TX against RX at a passive edge before you raise it. ** arbLost counts up >10%, >70% when oscilloscope leads are on.  Likely caused by lack of pulldown when transitioning to passive when not connected to vehicle bus.  See 8 below.~~
 6. ~~**Round trip.** Run the sniffer (or `rx on` on a second board) and check that each frame matches its LCD row byte for byte, CRC included.~~
 7. ~~**Cluster.** Sweep each gauge through its full range, then compare 25/45/65/85/100/120 mph and 140 F against the bench table.~~
-8. Waveform shows rounding off on transition from active to passive.  This is likely causing arbitration loss to increment when bus is not loaded.  Recommend adding 2.2kΩ pull down on bus at transceiver.  If active voltage drops below 7V, raise to 3.3kΩ. If rounding still occurs, lower to 1kΩ.
+8. ~~Waveform shows rounding off on transition from active to passive.  This is likely causing arbitration loss to increment when bus is not loaded.  Recommend adding 2.2kΩ pull down on bus at transceiver.  If active voltage drops below 7V, raise to 3.3kΩ. If rounding still occurs, lower to 1kΩ.~~
+9. Prototype passes all tests. Transceiver can be optimized by eliminating R11 and change R5 to 1.8kΩ and R7 to 390Ω. Not implemented, I'll leave the bodge in place!
 
 ## Build
 
